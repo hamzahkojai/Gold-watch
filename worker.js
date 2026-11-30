@@ -118,7 +118,7 @@ async function getPrice() {
     if (!usd) throw new Error("no price");
     let s = `💲 $${usd.toFixed(2)}`;
     if (myr) s += `  |  RM${(usd * myr / 31.1035).toFixed(2)}/g`;
-    s += `\n🕒 ${jam} MYT`;
+    s += `\n🕒 ${jam} MYT  · v2`;
     if (Date.now() - asOf.getTime() > 600000) s += `\n⚠️ Data lama / market tutup`;
     return s;
   } catch {
