@@ -1,0 +1,8 @@
+name = "goldbots"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+# Jangan padam variable yang diset kat dashboard (CF_ACCOUNT_ID, ALLOWED_CHAT)
+keep_vars = true
+
+[observability]
+enabled = true
