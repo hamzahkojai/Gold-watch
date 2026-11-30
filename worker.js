@@ -1,3 +1,5 @@
+import puppeteer from "@cloudflare/puppeteer";
+
 // GOLD SNAP BOT v2 — Cloudflare Worker + Telegram (jalan 24/7, laptop off pun takpe)
 // Taip "gold" -> bot hantar screenshot chart XAUUSD + harga semasa.
 // Boleh tukar timeframe: "gold 5", "gold 15", "gold h1", "gold h4", "gold d"
@@ -5,8 +7,7 @@
 // Environment variables (Worker > Settings > Variables and Secrets):
 //   BOT_TOKEN      = token @BotFather                          (Secret)
 //   WEBHOOK_SECRET = string rawak, cth hmz8812gold             (Secret)
-//   CF_ACCOUNT_ID  = Account ID Cloudflare kau                 (Text)
-//   CF_API_TOKEN   = API token dengan permission "Browser Rendering/Browser Run - Edit" (Secret)
+//   Screenshot guna Browser binding (MYBROWSER dalam wrangler.toml) — tak payah API token
 //   ALLOWED_CHAT   = chat ID kau (optional)                    (Text)
 
 const SYMBOL = "OANDA:XAUUSD";
@@ -68,33 +69,20 @@ async function getShot(env, interval) {
 timezone:"Asia/Kuala_Lumpur",theme:"dark",style:"1",locale:"en",hide_side_toolbar:true,
 allow_symbol_change:false,save_image:false,withdateranges:false});</script></body></html>`;
 
-  const body = {
-    html,
-    viewport: { width: 1280, height: 720 },
-    gotoOptions: { waitUntil: "networkidle2", timeout: 25000 },
-    waitForTimeout: 2500,
-  };
-
-  // Cloudflare tukar nama Browser Rendering -> Browser Run; cuba dua-dua path
-  for (const path of ["browser-rendering", "browser-run"]) {
-    try {
-      const r = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/${path}/screenshot`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${env.CF_API_TOKEN}`, "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      );
-      const type = r.headers.get("content-type") || "";
-      if (r.ok && type.startsWith("image/")) return await r.arrayBuffer();
-      console.log(path, r.status, await r.text());
-      if (r.status === 429) return null; // kena limit, tak payah cuba lagi
-    } catch (e) {
-      console.log(path, String(e));
-    }
+  let browser;
+  try {
+    browser = await puppeteer.launch(env.MYBROWSER);
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1280, height: 720 });
+    await page.setContent(html, { waitUntil: "networkidle2", timeout: 25000 });
+    await new Promise((r) => setTimeout(r, 2500)); // bagi chart siap lukis
+    return await page.screenshot({ type: "png" });
+  } catch (e) {
+    console.log("screenshot error:", String(e));
+    return null;
+  } finally {
+    if (browser) await browser.close().catch(() => {});
   }
-  return null;
 }
 
 async function getPrice() {

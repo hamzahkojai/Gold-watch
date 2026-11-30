@@ -1,8 +1,13 @@
 name = "goldbots"
 main = "worker.js"
 compatibility_date = "2026-11-01"
-# Jangan padam variable yang diset kat dashboard (CF_ACCOUNT_ID, ALLOWED_CHAT)
+compatibility_flags = ["nodejs_compat"]
+# Jangan padam variable yang diset kat dashboard
 keep_vars = true
+
+# Cloudflare Browser Rendering (free: 10 minit browser sehari)
+[browser]
+binding = "MYBROWSER"
 
 [observability]
 enabled = true

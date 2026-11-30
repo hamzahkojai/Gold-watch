@@ -1,0 +1,10 @@
+{
+  "name": "gold-snap-bot",
+  "private": true,
+  "dependencies": {
+    "@cloudflare/puppeteer": "^2.0.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
