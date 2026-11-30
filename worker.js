@@ -98,32 +98,45 @@ allow_symbol_change:false,save_image:false,withdateranges:false});</script></bod
 }
 
 async function getPrice() {
+  // 1) OANDA:XAUUSD dari TradingView (sama feed dengan screenshot, rapat dengan XM)
+  // 2) Fallback: gold-api.com
+  let usd = 0, hi = 0, lo = 0, chg = null, src = "";
   try {
-    // Harga: gold-api.com (free, real-time, tak payah key)
-    const r = await fetch("https://api.gold-api.com/price/XAU", { headers: { "User-Agent": "hamzah-gold-bot" } });
-    const d = await r.json();
-    const usd = Number(d.price);
-    const asOf = new Date(d.updatedAt || Date.now());
-
-    // Kadar USD->MYR (optional, dari xaus.com)
-    let myr = 0;
-    try {
-      const fx = await (await fetch("https://xaus.com/api/v1/spot")).json();
-      myr = Number(fx.fx_rates?.MYR) || 0;
-    } catch {}
-    const jam = asOf.toLocaleString("en-MY", {
-      timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", minute: "2-digit",
-      day: "2-digit", month: "short", hour12: false,
+    const r = await fetch("https://scanner.tradingview.com/cfd/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0" },
+      body: JSON.stringify({ symbols: { tickers: [SYMBOL] }, columns: ["close", "high", "low", "change"] }),
     });
-    if (!usd) throw new Error("no price");
-    let s = `💲 $${usd.toFixed(2)}`;
-    if (myr) s += `  |  RM${(usd * myr / 31.1035).toFixed(2)}/g`;
-    s += `\n🕒 ${jam} MYT  · v2`;
-    if (Date.now() - asOf.getTime() > 600000) s += `\n⚠️ Data lama / market tutup`;
-    return s;
-  } catch {
-    return "❌ Harga tak dapat";
+    const d = (await r.json())?.data?.[0]?.d;
+    if (d && d[0]) { [usd, hi, lo, chg] = d; src = "OANDA"; }
+  } catch {}
+
+  if (!usd) {
+    try {
+      const d = await (await fetch("https://api.gold-api.com/price/XAU")).json();
+      usd = Number(d.price) || 0;
+      src = "gold-api";
+    } catch {}
   }
+  if (!usd) return "❌ Harga tak dapat";
+
+  let myr = 0;
+  try {
+    const fx = await (await fetch("https://xaus.com/api/v1/spot")).json();
+    myr = Number(fx.fx_rates?.MYR) || 0;
+  } catch {}
+
+  const jam = new Date().toLocaleString("en-MY", {
+    timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", minute: "2-digit",
+    day: "2-digit", month: "short", hour12: false,
+  });
+
+  let s = `💲 ${usd.toFixed(2)}`;
+  if (chg !== null) s += `  ${chg >= 0 ? "🟢 +" : "🔴 "}${Number(chg).toFixed(2)}%`;
+  if (hi && lo) s += `\nH ${hi.toFixed(2)} | L ${lo.toFixed(2)}`;
+  if (myr) s += `\n🇲🇾 RM${(usd * myr / 31.1035).toFixed(2)}/g`;
+  s += `\n🕒 ${jam} MYT · ${src}`;
+  return s;
 }
 
 function tg(env, method, payload) {
